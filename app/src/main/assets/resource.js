@@ -81,7 +81,8 @@ if (operation === 'state') {
     const seq = ensureObserver();
     const popup=ctx.view.popup;
     const progressActive=!!popup?.parent&&!!popup?.cont_progress&&popup.cont_progress.parent===popup;
-    return { ready: ready(), captcha: captcha(), seq, collecting: progressActive,
+    const finishActive=!!popup?.parent&&!!popup?.cont_finish&&popup.cont_finish.parent===popup;
+    return { ready: ready(), captcha: captcha(), seq, collecting: progressActive, finished: finishActive,
         currentNum:ctx.view.current_object?.num==null?'':String(ctx.view.current_object.num) };
 }
 if (operation === 'listAll') {
