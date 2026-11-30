@@ -21,6 +21,7 @@ public class MainActivity extends Activity {
     LinearLayout bar=new LinearLayout(this); bar.setPadding(8,6,8,6); Button menu=new Button(this);menu.setText("⛏ BOT");bar.addView(menu); status=new TextView(this);status.setTextColor(Color.WHITE);status.setPadding(12,12,2,0);status.setText("Oyuna giriş yap, avlanma alanını aç");bar.addView(status);root.addView(bar);
     panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(8,4,8,4);root.addView(panel); menu.setOnClickListener(v->panel.setVisibility(panel.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
     LinearLayout buttons=new LinearLayout(this);panel.addView(buttons); Button scan=new Button(this);scan.setText("TARA VE KAYDET");buttons.addView(scan);Button start=new Button(this);start.setText("BAŞLAT");buttons.addView(start);Button stop=new Button(this);stop.setText("DURDUR");buttons.addView(stop);
+    Button diag=new Button(this);diag.setText("DÖVÜŞ KONTROL");panel.addView(diag);diag.setOnClickListener(v->runBridge("combat:diagnose",new JSONObject(),r->{StringBuilder msg=new StringBuilder();JSONArray rows=r.optJSONArray("gameFrames");msg.append("Oyun penceresi: ").append(r.optInt("frames")).append("\n");if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row!=null)msg.append(row.optString("path")).append(" | Dövüş verisi: ").append(row.optBoolean("battleModel")?"var":"yok").append(" | Kontrol: ").append(row.optBoolean("battleFound")?"var":"yok").append("\n");}new AlertDialog.Builder(this).setTitle("Dövüş kontrolü").setMessage(msg.toString()).setPositiveButton("Tamam",null).show();}));
     TextView note=new TextView(this);note.setTextColor(Color.LTGRAY);note.setText("Deneme: Tarama bu bölgedeki kaynak türlerini kaydeder. Doğrulama çıkarsa kendin tamamla.");panel.addView(note);
     webContainer = new FrameLayout(this); root.addView(webContainer,new LinearLayout.LayoutParams(-1,0,1));
     web = createWebView(); windows.push(web); webContainer.addView(web); setContentView(root);
@@ -73,7 +74,9 @@ public class MainActivity extends Activity {
     if(!running){busy=false;return;}
     if(game.has("error")){busy=false;status.setText("Savunma kontrolü yapılamadı; bekleniyor");handler.postDelayed(this::tick,3000);return;}
     JSONObject battle=game.optJSONObject("battle");
-    if(battle==null){defenseFight="";busy=false;gatherTick();return;}
+    if(battle==null){
+      if("battle".equals(game.optString("scene"))){busy=false;status.setText("Dövüş ekranı bulundu; savunma hazırlanıyor");handler.postDelayed(this::tick,1500);return;}
+      defenseFight="";busy=false;gatherTick();return;}
     if(game.optBoolean("captcha")){running=false;busy=false;stopService(new Intent(this,GatherService.class));status.setText("Doğrulama: kendin tamamla, sonra başlat");notifyVerification();return;}
     if(!battle.optBoolean("own")){busy=false;status.setText("Savaş izleniyor; otomatik vuruş yok");handler.postDelayed(this::tick,1500);return;}
     if(battle.optBoolean("dead")){running=false;busy=false;stopService(new Intent(this,GatherService.class));status.setText("Savaşta yenildin; bot durdu");return;}
