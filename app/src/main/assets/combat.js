@@ -73,22 +73,27 @@ function regionInfo() {
 function elVisible(text){return !!text&&!/^(location|place)$/i.test(text);}
 function find(kind) {
     for (const w of frames) {
-        const c=w.canvas, m=c?.app?.[kind]?.model;
+        const c=w.canvas, feature=c?.app?.[kind], m=feature?.model;
         if (!m) continue;
-        let main=null;
-        for (const listeners of Object.values(c.EventManager?.events || {})) {
-            for (const row of listeners) {
-                const ctx=row.context;
-                if (ctx?.model===m && ctx.view &&
-                    ((kind==='battle' && typeof ctx.handlerAttack==='function') ||
-                     (kind==='leftMenu' && typeof ctx.battleActionHandler==='function') ||
-                     (kind==='rightMenu' && typeof ctx.view.switchClickHandler==='function') ||
-                     (kind==='location' && typeof ctx.view.buildResurect==='function') ||
-                     (kind==='topMenu' && typeof ctx.executeMenuId==='function'))) main=ctx;
+        if (kind==='hunt' && m.farm?.baseLnk) return {w,c,m,main:{view:m.farm.baseLnk}};
+        const method={battle:'handlerAttack',leftMenu:'battleActionHandler',rightMenu:'switchClickHandler',location:'buildResurect',topMenu:'executeMenuId'}[kind];
+        const usable=o=>{try{return !!o&&typeof o==='object'&&o.model===m&&!!o.view&&
+            (typeof o[method]==='function'||(kind!=='battle'&&typeof o.view?.[method]==='function'))}catch(_){return false}};
+        // Game versions keep controller references in different event wrappers.
+        const queue=[feature,m,c?.EventManager?.events,c?.EventManager?._events];
+        const seen=new Set();let checked=0;
+        while(queue.length&&checked<1200){
+            const item=queue.shift();if(!item||typeof item!=='object'||seen.has(item))continue;
+            seen.add(item);checked++;
+            try{if(usable(item))return {w,c,m,main:item};}catch(_){}
+            let vals;try{vals=Array.isArray(item)?item:Object.values(item)}catch(_){continue}
+            for(const value of vals.slice(0,150)){
+                if(!value||typeof value!=='object'||seen.has(value))continue;
+                if(value===w||value===w.document||value===c||value===c?.app)continue;
+                if(value.nodeType||value instanceof ArrayBuffer||ArrayBuffer.isView(value))continue;
+                queue.push(value);
             }
         }
-        if (kind==='hunt' && m.farm?.baseLnk) main={view:m.farm.baseLnk};
-        if (main) return {w,c,m,main};
     }
     return null;
 }
@@ -618,6 +623,14 @@ if (operation==='eventsOpen') {
     eventItem.clickHandler.call(eventItem);return {ok:true,opened:true};
 }
 if (operation==='eventsScan') return eventPageSnapshot(true);
+if (operation==='diagnose') {
+    return {frames:frames.length, gameFrames:frames.map(w=>{
+        let path='';try{path=String(w.location.pathname||'')}catch(_){}
+        const c=w.canvas, b=c?.app?.battle;
+        return {path,battleModel:!!b?.model,battleFound:!!battle&&battle.w===w,
+            eventManager:!!c?.EventManager,events:!!c?.EventManager?.events};
+    })};
+}
 if (operation==='state') return state();
 if (operation==='recoverScene') {
     const wantedScene=String(input.scene||''),pattern=wantedScene==='battle'?/\/fight\.php$/i:wantedScene==='hunt'?/\/hunt\.php$/i:null;
