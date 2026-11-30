@@ -166,13 +166,10 @@ if (operation === 'scan') {
     const stepY=Math.max(60,Math.round((Number(ctx.view.fld_visible_HE)||120)*.55));
     let xDirection=Number(input.xDirection)<0?-1:1,wrapped=false,nextX=beforeX,nextY=beforeY;
     if(hEnabled&&maxX>0){
-        const candidate=beforeX+xDirection*stepX;
-        const edge=xDirection>0?candidate>=maxX:candidate<=0;
-        nextX=edge?(xDirection>0?maxX:0):candidate;
-        if(edge){
-            if(vEnabled&&beforeY<maxY-1){nextY=Math.min(maxY,beforeY+stepY);xDirection*=-1}
-            else{nextX=0;nextY=0;xDirection=1;wrapped=true}
-        }
+        const atEdge=xDirection>0?beforeX>=maxX-1:beforeX<=1;
+        if(!atEdge) nextX=Math.max(0,Math.min(maxX,beforeX+xDirection*stepX));
+        else if(vEnabled&&beforeY<maxY-1){nextY=Math.min(maxY,beforeY+stepY);xDirection*=-1}
+        else{nextX=0;nextY=0;xDirection=1;wrapped=true}
     }else if(vEnabled){
         if(beforeY>=maxY-1){nextY=0;wrapped=true}else nextY=Math.min(maxY,beforeY+stepY);
     }
