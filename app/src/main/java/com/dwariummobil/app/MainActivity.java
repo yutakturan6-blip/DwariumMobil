@@ -78,6 +78,7 @@ public class MainActivity extends Activity {
     if(game.has("error")){busy=false;status.setText("Savunma kontrolü yapılamadı; bekleniyor");handler.postDelayed(this::tick,3000);return;}
     JSONObject battle=game.optJSONObject("battle");
     if(battle==null){
+      if(foodPending){runBridge("combat:rightUse",new JSONObject(),food->{if(food.optBoolean("ok")){foodPending=false;status.setText(food.optBoolean("skipped")?"Yemek bulunamadı; devam ediliyor":"Savaş sonrası yemek kullanıldı");}busy=false;if(running)handler.postDelayed(this::tick,food.optBoolean("ok")?500:1000);});return;}
       if("battle".equals(game.optString("scene"))){busy=false;status.setText("Dövüş ekranı bulundu; savunma hazırlanıyor");handler.postDelayed(this::tick,1500);return;}
       defenseFight="";busy=false;gatherTick();return;}
     if(game.optBoolean("captcha")){running=false;busy=false;stopService(new Intent(this,GatherService.class));status.setText("Doğrulama: kendin tamamla, sonra başlat");notifyVerification();return;}
