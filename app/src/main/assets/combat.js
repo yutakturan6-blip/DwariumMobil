@@ -338,6 +338,40 @@ function kroffdorBreathLogCount() {
     }
     return count;
 }
+function potionKind(row) {
+    const signature=norm([row?.title,row?.image,row?.artikulId,row?.id].filter(Boolean).join(' '));
+    if(/(?:^|\\s)(?:giant|dev)(?:\\s|$)|giant potion|potion of giant/.test(signature))return 'giant';
+    if(/vampire|vampir/.test(signature))return 'vampire';
+    if(/blood|kan/.test(signature))return 'blood';
+    if(/power|guc|güç/.test(signature))return 'power';
+    if(/health|hayat|can|life potion|potion of life/.test(signature))return 'health';
+    return '';
+}
+function potionScanRows() {
+    const collected=new Map();
+    for(const w of frames){
+        try{
+            const nodes=[...w.document.querySelectorAll('li.item,[id^="AA_"]')];
+            for(const li of nodes){
+                const id=String(li.dataset?.id||li.getAttribute?.('aid')||li.id||'').replace(/^AA_/,'');
+                if(!id)continue;
+                const meta=artifactMeta(id),imageNode=li.querySelector?.('img');
+                const title=String(li.dataset?.title||li.getAttribute?.('title')||li.title||imageNode?.alt||imageNode?.title||meta.title||'');
+                const image=String(imageNode?.src||meta.image||'');
+                const row={id,artikulId:String(li.dataset?.artikulId||li.getAttribute?.('artikul_id')||meta.artikulId||''),
+                    title,image,count:Number(String(li.querySelector?.('.artifact-slot-qnt')?.textContent||li.dataset?.count||'1').replace(/\\D/g,''))||1};
+                const kind=potionKind(row);
+                if(kind)collected.set(id,{...row,kind});
+            }
+        }catch(_){}
+    }
+    // The game's item catalogue is also exposed in this list on some client versions.
+    for(const row of battleEffectRows()){
+        const kind=potionKind(row);
+        if(kind)collected.set(String(row.id),{...row,kind});
+    }
+    return [...collected.values()];
+}
 function battleEffectRows() {
     for (const w of frames) {
         try {
@@ -613,7 +647,7 @@ if (operation==='listAll') {
     }));
     return {ok:true,region:regionInfo(),rows};
 }
-if (operation==='battleEffects') return {ok:true,items:battleEffectRows()};
+if (operation==='battleEffects') return {ok:true,items:battleEffectRows()};\nif (operation==='potionScan') return {ok:true,items:potionScanRows()};
 if (operation==='eventsOpen') {
     const page=eventPageSnapshot(true);
     if(page.ok||page.openedMy||page.page)return page;
@@ -714,11 +748,11 @@ if (operation==='effectUseProzio') {
     return result;
 }
 if (operation==='rightUse') {
-    if (battle || locationView?.m.USER_GHOST || !right) return {wait:true};
-    const panel=right.main.view.itemsPanel,rows=rightPocketRows();
-    if (!right.main.view.switchButton?.opened || !panel?.interactiveChildren) return {wait:true};
-    // Savaş sonrası yemek akışı ProZio/Sentrido'ya asla dokunmaz. İlk iki sağ cep
-    // yuvasındaki dolu, bu cihazlardan olmayan eşya gerçek yemek adayıdır.
+    if ((battle && !state().battle?.ended) || locationView?.m.USER_GHOST || !right) return {wait:true};
+    const view=right.main.view,panel=view.itemsPanel,rows=rightPocketRows();
+    if (!view.switchButton?.opened) { if(typeof view.switchClickHandler==='function')view.switchClickHandler(); return {wait:true,opening:true}; }
+    if (!panel?.interactiveChildren) return {wait:true};
+    // Savaş sonrası yalnız sağ cepteki ilk iki hızlı yuvadan, ProZio/Sentrido olmayan dolu eşya seçilir.
     const food=rows.filter(row=>row.index<=1&&!row.isProzio&&Number(row.count)>0)[0];
     const item=food?panel?.list?.items?.[food.index]:null;
     if (!food || !item?.data || typeof item.clickHandler!=='function')
