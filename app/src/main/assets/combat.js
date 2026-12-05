@@ -340,7 +340,7 @@ function kroffdorBreathLogCount() {
 }
 function potionKind(row) {
     const signature=norm([row?.title,row?.image,row?.artikulId,row?.id].filter(Boolean).join(' '));
-    if(/(?:^|\\s)(?:giant|dev)(?:\\s|$)|giant potion|potion of giant/.test(signature))return 'giant';
+    if(/(?:^|\s)(?:giant|dev)(?:\s|$)|giant potion|potion of giant/.test(signature))return 'giant';
     if(/vampire|vampir/.test(signature))return 'vampire';
     if(/blood|kan/.test(signature))return 'blood';
     if(/power|guc|güç/.test(signature))return 'power';
@@ -359,7 +359,7 @@ function potionScanRows() {
                 const title=String(li.dataset?.title||li.getAttribute?.('title')||li.title||imageNode?.alt||imageNode?.title||meta.title||'');
                 const image=String(imageNode?.src||meta.image||'');
                 const row={id,artikulId:String(li.dataset?.artikulId||li.getAttribute?.('artikul_id')||meta.artikulId||''),
-                    title,image,count:Number(String(li.querySelector?.('.artifact-slot-qnt')?.textContent||li.dataset?.count||'1').replace(/\\D/g,''))||1};
+                    title,image,count:Number(String(li.querySelector?.('.artifact-slot-qnt')?.textContent||li.dataset?.count||'1').replace(/\D/g,''))||1};
                 const kind=potionKind(row);
                 if(kind)collected.set(id,{...row,kind});
             }
