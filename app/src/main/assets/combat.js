@@ -831,10 +831,8 @@ if (operation==='scan') {
     const v=hunt.main.view;
     if (!v.flds_cont?.interactiveChildren || v.popup?.parent) return {wait:true};
     const h=v.scr_horz,vert=v.scr_vert;
-    // Some game builds report isDisabled() for a visible, scrollable map bar.
-    // Use the live range and the game's own scroll handlers instead.
-    const hEnabled=!!h && typeof v.scrollHandlerH==='function' && Number.isFinite(Number(h.max)) && Number(h.max)>0;
-    const vEnabled=!!vert && typeof v.scrollHandlerV==='function' && Number.isFinite(Number(vert.max)) && Number(vert.max)>0;
+    const hEnabled=!!h && typeof h.isDisabled==='function' && !h.isDisabled() && typeof v.scrollHandlerH==='function';
+    const vEnabled=!!vert && typeof vert.isDisabled==='function' && !vert.isDisabled() && typeof v.scrollHandlerV==='function';
     if (!hEnabled && !vEnabled) return {stationary:true,xDirection:1,wrapped:false};
     const maxX=hEnabled?Math.max(0,Number(h.max)||0):0,maxY=vEnabled?Math.max(0,Number(vert.max)||0):0;
     const beforeX=hEnabled?(Number(h.current)||0):0,beforeY=vEnabled?(Number(vert.current)||0):0;
@@ -867,8 +865,8 @@ if (operation==='scanReset') {
     if (!v.flds_cont?.interactiveChildren || v.popup?.parent) return {wait:true};
     const h=v.scr_horz,vert=v.scr_vert;
     try {
-        if(h&&typeof v.scrollHandlerH==='function'&&Number(h.max)>0){h.current=0;v.scrollHandlerH()}
-        if(vert&&typeof v.scrollHandlerV==='function'&&Number(vert.max)>0){vert.current=0;v.scrollHandlerV()}
+        if(h&&typeof h.isDisabled==='function'&&!h.isDisabled()&&typeof v.scrollHandlerH==='function'){h.current=0;v.scrollHandlerH()}
+        if(vert&&typeof vert.isDisabled==='function'&&!vert.isDisabled()&&typeof v.scrollHandlerV==='function'){vert.current=0;v.scrollHandlerV()}
     } catch(e) {return {wait:true,reason:'Harita başlangıç konumuna hazırlanıyor: '+String(e.message)}}
     return {ok:true,xDirection:1,positionX:0,positionY:0};
 }
