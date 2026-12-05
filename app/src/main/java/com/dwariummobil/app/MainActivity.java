@@ -133,6 +133,67 @@ public class MainActivity extends Activity {
       return t;
     }return null;
   }
+
+  void scanAttackPotions(){
+    status.setText("Çanta taranıyor...");
+    runBridge("combat:potionScan",new JSONObject(),result->{
+      JSONArray found=result.optJSONArray("items");
+      if(found==null||found.length()==0){status.setText("İksir bulunamadı. Çantada iksirlerin göründüğü sekmeyi açıp tekrar tara.");return;}
+      java.util.ArrayList<JSONObject> rows=new java.util.ArrayList<>();
+      java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+      java.util.HashSet<String> saved=new java.util.HashSet<>();
+      for(int i=0;i<attackPotions.length();i++){JSONObject old=attackPotions.optJSONObject(i);if(old!=null)saved.add(old.optString("id"));}
+      boolean[] checked=new boolean[found.length()];
+      for(int i=0;i<found.length();i++){
+        JSONObject row=found.optJSONObject(i);if(row==null)continue;
+        rows.add(row);String kind=row.optString("kind");
+        String label=kind.equals("health")?"Can/Hayat":kind.equals("power")?"Güç":kind.equals("vampire")?"Vampir":kind.equals("blood")?"Kan":"Dev";
+        labels.add(label+" • "+row.optString("title",row.optString("id"))+" • x"+row.optInt("count"));
+        checked[i]=saved.contains(row.optString("id"));
+      }
+      new AlertDialog.Builder(this).setTitle("Bulunan iksirleri seç").setMultiChoiceItems(labels.toArray(new String[0]),checked,(dialog,index,isChecked)->checked[index]=isChecked)
+        .setNegativeButton("İptal",null).setPositiveButton("İKSİRLERİ KAYDET",(dialog,which)->{
+          JSONArray chosen=new JSONArray();for(int i=0;i<rows.size();i++)if(checked[i])chosen.put(rows.get(i));
+          attackPotions=chosen;getPreferences(0).edit().putString("attackPotions",attackPotions.toString()).apply();
+          status.setText(attackPotions.length()+" iksir kaydedildi. Otomatik kullanım için iksirler sol savaş yuvasında bulunmalı.");
+        }).show();
+    });
+  }
+  void attackAfterFight(boolean continueHunting,int attempt){
+    if(!attackRunning&&continueHunting)return;
+    runBridge("combat:rightUse",new JSONObject(),food->{
+      if(food.optBoolean("wait")&&attempt<8){handler.postDelayed(()->attackAfterFight(continueHunting,attempt+1),450);return;}
+      if(food.optBoolean("ok")&&!food.optBoolean("skipped"))status.setText("Dövüş sonrası yemek kullanıldı: "+food.optString("title","Yemek"));
+      if(!continueHunting){attackRunning=false;attackBusy=false;stopService(new Intent(this,AttackService.class));status.setText("Kesim tamamlandı: "+attackKills+" • yemek kontrol edildi");return;}
+      handler.postDelayed(()->runBridge("combat:return",new JSONObject(),r->{attackBusy=false;status.setText("Dövüş bitti • "+attackKills+(attackKillLimit==0?" / sınırsız":" / "+attackKillLimit));handler.postDelayed(this::attackTick,1400);}),food.optBoolean("ok")&&!food.optBoolean("skipped")?800:250);
+    });
+  }
+  boolean attackPotionTick(JSONObject game,JSONObject battleState){
+    if(attackPotions.length()==0)return false;
+    double hp=battleState.optDouble("hp",-1),max=battleState.optDouble("maxHp",0);
+    if(hp<0||max<=0)return false;
+    double percent=hp*100.0/max;
+    JSONArray slots=game.optJSONArray("slots");if(slots==null)return false;
+    String[] priority={"health","power","vampire","blood","giant"};
+    for(String kind:priority){
+      int threshold=kind.equals("health")?healthPotionPct:powerPotionPct;
+      if(percent>threshold)continue;
+      for(int i=0;i<attackPotions.length();i++){
+        JSONObject potion=attackPotions.optJSONObject(i);if(potion==null||!kind.equals(potion.optString("kind")))continue;
+        String id=potion.optString("id");JSONObject slot=null;
+        for(int j=0;j<slots.length();j++){JSONObject candidate=slots.optJSONObject(j);if(candidate!=null&&id.equals(candidate.optString("id"))&&candidate.optInt("count")>0){slot=candidate;break;}}
+        if(slot==null||!slot.optBoolean("ready"))continue;
+        try{
+          JSONObject args=new JSONObject().put("fight",battleState.optString("id")).put("itemId",id).put("kind",kind);
+          if(kind.equals("giant"))args.put("giantMode",battleState.optInt("enemyCount")>=2?"multi":"single");
+          status.setText("İksir kullanılıyor: "+potion.optString("title",kind)+" • can %"+Math.round(percent));
+          runBridge("combat:potion",args,result->{attackBusy=false;if(result.optBoolean("ok"))status.setText("İksir kullanıldı: "+potion.optString("title",kind));else if(result.has("error"))status.setText(result.optString("error"));handler.postDelayed(this::attackTick,650);});
+          return true;
+        }catch(Exception ignored){}
+      }
+    }
+    return false;
+  }
   void attackTick(){
     if(!attackRunning||attackBusy)return;attackBusy=true;
     runBridge("combat:state",new JSONObject(),game->{
@@ -144,9 +205,10 @@ public class MainActivity extends Activity {
         if(b.optBoolean("dead")){attackRunning=false;attackBusy=false;stopService(new Intent(this,AttackService.class));status.setText("Karakter yenildi; saldırı durdu");return;}
         if(b.optBoolean("ended")){
           String fight=b.optString("id");if(!fight.equals(attackFight)){attackFight=fight;attackKills++;}
-          if(attackKillLimit>0&&attackKills>=attackKillLimit){attackRunning=false;attackBusy=false;stopService(new Intent(this,AttackService.class));status.setText("Kesim tamamlandı: "+attackKills);return;}
-          runBridge("combat:return",new JSONObject(),r->{attackBusy=false;status.setText("Dövüş bitti • "+attackKills+(attackKillLimit==0?" / sınırsız":" / "+attackKillLimit));handler.postDelayed(this::attackTick,1400);});return;
+          boolean continueHunting=!(attackKillLimit>0&&attackKills>=attackKillLimit);
+          attackAfterFight(continueHunting,0);return;
         }
+        if(attackPotionTick(game,b))return;
         if(!b.optBoolean("ready")||b.optBoolean("blocked")||android.os.SystemClock.elapsedRealtime()-lastAttackHit<900){attackBusy=false;handler.postDelayed(this::attackTick,450);return;}
         if(b.optBoolean("mageMode")){try{runBridge("combat:magicMode",new JSONObject().put("fight",b.optString("id")).put("enabled",false),r->{attackBusy=false;handler.postDelayed(this::attackTick,600);});}catch(Exception e){attackBusy=false;handler.postDelayed(this::attackTick,1000);}return;}
         JSONArray can=b.optJSONArray("canAttack"),seq=b.optJSONArray("comboSequence");int step=b.optInt("comboStep",-1),direction=0;
@@ -188,6 +250,7 @@ public class MainActivity extends Activity {
   });}
   void gatherTick(){if(!running||busy)return;busy=true;runBridge("state",new JSONObject(),s->{if(!running){busy=false;return;}if(s.optBoolean("captcha")){running=false;busy=false;stopService(new Intent(this,GatherService.class));status.setText("Doğrulama: kendin tamamla, sonra başlat");notifyVerification();return;}if(s.optBoolean("finished")){runBridge("closeFailure",new JSONObject(),r->{busy=false;if(!running)return;if(r.optBoolean("ok"))status.setText("Toplama penceresi kapatıldı; devam ediliyor");else status.setText("Toplama penceresi bekleniyor");handler.postDelayed(this::tick,1500);});return;}if(!s.optBoolean("ready")){busy=false;status.setText(s.optString("reason","Toplama sürüyor veya bekleniyor"));handler.postDelayed(this::tick,3000);return;}try{JSONObject p=new JSONObject();p.put("ids",ids);p.put("used",used);runBridge("start",p,r->{busy=false;if(r.optBoolean("ok")){used.put(r.optString("num"));status.setText("Toplanıyor: "+r.optString("name"));if(running)handler.postDelayed(this::tick,3000);}
       else if(running){busy=true;try{JSONObject args=new JSONObject().put("xDirection",scanDirection);runBridge("scan",args,move->{busy=false;if(!running)return;scanDirection=move.optInt("xDirection",scanDirection);long now=android.os.SystemClock.elapsedRealtime();if((move.optBoolean("wrapped")||move.optBoolean("stationary"))&&now-lastUsedReset>=30000){used=new JSONArray();lastUsedReset=now;}status.setText(move.optBoolean("moved")?"Harita taranıyor; kaynak aranıyor":"Kaynak bekleniyor");handler.postDelayed(this::tick,move.optBoolean("moved")?1500:3000);});}catch(Exception e){busy=false;handler.postDelayed(this::tick,3000);}}});}catch(Exception e){busy=false;running=false;stopService(new Intent(this,GatherService.class));status.setText("Hata: "+e.getMessage());}});}
+  @Override protected void onPause(){try{CookieManager.getInstance().flush();}catch(Exception ignored){}super.onPause();}
   @Override protected void onDestroy(){running=false;attackRunning=false;attackScanning=false;handler.removeCallbacksAndMessages(null);stopService(new Intent(this,GatherService.class));stopService(new Intent(this,AttackService.class));super.onDestroy();}
   @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else if(windows.size()>1)closeWindow(web);else super.onBackPressed();}
 }
