@@ -400,7 +400,7 @@ function targetRows() {
         const matched=matchedTarget(o);
         return {
             id:String(o.id),name:o.name,level:Number(o.level),sk:String(o.sk||''),targetKey:String(matched?.key||''),x:Number(o.x),y:Number(o.y),
-            busy:Number(o.fight_id||0)!==0,hidden:Number(o.hidden||0)!==0,
+            busy:Number(o.fight_id||0)!==0,hidden:Number(o.hidden||0)!==0,rendered:!!o.mc?.parent,
             rendered:!!o.mc?.parent && (typeof o.mc.inFocus!=='function' || !!o.mc.circle),
             visible:!!o.mc?.parent && Number(o.x)>=left && Number(o.x)<=left+width &&
                 Number(o.y)>=top && Number(o.y)<=top+height};
