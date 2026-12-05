@@ -144,7 +144,7 @@ public class MainActivity extends Activity {
     status.setText("Çanta taranıyor...");
     runBridge("combat:potionScan",new JSONObject(),result->{
       JSONArray found=result.optJSONArray("items");
-      if(found==null||found.length()==0){status.setText("İksir bulunamadı. Çantada iksirlerin göründüğü sekmeyi açıp tekrar tara.");return;}
+      if(found==null||found.length()==0){JSONObject d=result.optJSONObject("diagnostics");status.setText("İksir taraması: eşleşme yok • çerçeve: "+(d==null?"?":d.optInt("frames"))+" • resim: "+(d==null?"?":d.optInt("images"))+" • aday: "+(d==null?"?":d.optInt("candidates"))+" • oyun sekmesi açıkken tekrar dene.");return;}
       java.util.ArrayList<JSONObject> rows=new java.util.ArrayList<>();
       java.util.ArrayList<String> labels=new java.util.ArrayList<>();
       java.util.HashSet<String> saved=new java.util.HashSet<>();
