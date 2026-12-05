@@ -406,7 +406,7 @@ function potionScanRows() {
         if(kind&&!collected.has(String(row.id))){collected.set(String(row.id),{...row,kind});diagnostics.matched++;}
     }
     const rows=[...collected.values()];
-    return rows.length?rows:{rows,diagnostics};
+    return {rows,diagnostics};
 }
 function battleEffectRows() {
     for (const w of frames) {
@@ -683,7 +683,7 @@ if (operation==='listAll') {
     }));
     return {ok:true,region:regionInfo(),rows};
 }
-if (operation==='battleEffects') return {ok:true,items:battleEffectRows()};\nif (operation==='potionScan') return {ok:true,items:potionScanRows()};
+if (operation==='battleEffects') return {ok:true,items:battleEffectRows()};\nif (operation==='potionScan') {const scan=potionScanRows();return {ok:true,items:scan.rows,diagnostics:scan.diagnostics};}
 if (operation==='eventsOpen') {
     const page=eventPageSnapshot(true);
     if(page.ok||page.openedMy||page.page)return page;
