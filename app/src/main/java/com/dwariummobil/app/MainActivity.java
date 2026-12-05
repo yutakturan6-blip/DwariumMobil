@@ -151,7 +151,7 @@ public class MainActivity extends Activity {
       if(!"hunt".equals(game.optString("scene"))){attackBusy=false;handler.postDelayed(this::attackTick,1400);return;}
       runBridge("combat:listAll",new JSONObject(),list->{
         if(!attackRunning){attackBusy=false;return;}JSONArray rows=list.optJSONArray("rows");JSONObject candidate=null,target=null;
-        if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row==null||!row.optBoolean("rendered")||row.optBoolean("busy")||row.optBoolean("hidden")||attackUsed.contains(row.optString("id")))continue;JSONObject t=attackTargetFor(row);if(t!=null){candidate=row;target=t;break;}}
+        if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row==null||row.optBoolean("busy")||row.optBoolean("hidden")||attackUsed.contains(row.optString("id")))continue;JSONObject t=attackTargetFor(row);if(t!=null){candidate=row;target=t;break;}}
         if(candidate!=null&&target!=null){
           final JSONObject chosenCandidate=candidate,chosenTarget=target;
           try{JSONArray targetIds=new JSONArray();if(!chosenTarget.optString("artikulId").isEmpty())targetIds.put(chosenTarget.optString("artikulId"));JSONObject match=new JSONObject().put("name",chosenTarget.optString("name")).put("level",chosenTarget.optInt("level")).put("sk",chosenTarget.optString("sk")).put("ids",targetIds);JSONObject p=new JSONObject().put("id",chosenCandidate.optString("id")).put("target",match);
