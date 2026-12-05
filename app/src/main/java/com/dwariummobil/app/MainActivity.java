@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
     if(battle==null){
       if(foodPending){runBridge("combat:rightUse",new JSONObject(),food->{if(food.optBoolean("ok")){foodPending=false;status.setText(food.optBoolean("skipped")?"Yemek bulunamadı; devam ediliyor":"Savaş sonrası yemek kullanıldı");}busy=false;if(running)handler.postDelayed(this::tick,food.optBoolean("ok")?500:1000);});return;}
       if("battle".equals(game.optString("scene"))){busy=false;status.setText("Dövüş ekranı bulundu; savunma hazırlanıyor");handler.postDelayed(this::tick,1500);return;}
-      defenseFight="";if(attackMode){if(attackStopAfterFood){running=false;attackStopAfterFood=false;stopService(new Intent(this,GatherService.class));busy=false;status.setText("Belirlenen saldırı sayısı tamamlandı: "+attackKills);return;}busy=false;attackTick();return;}busy=false;gatherTick();return;}
+      defenseFight="";if(attackStopAfterFood){running=false;attackStopAfterFood=false;stopService(new Intent(this,GatherService.class));busy=false;status.setText("Belirlenen saldırı sayısı tamamlandı: "+attackKills);return;}if(attackMode){busy=false;attackTick();return;}busy=false;gatherTick();return;}
     if(game.optBoolean("captcha")){running=false;busy=false;stopService(new Intent(this,GatherService.class));status.setText("Doğrulama: kendin tamamla, sonra başlat");notifyVerification();return;}
     if(!battle.optBoolean("own")){busy=false;status.setText("Savaş izleniyor; otomatik vuruş yok");handler.postDelayed(this::tick,1500);return;}if(attackMode){attackFightActive=true;attackTargetInProgress=false;}
     if(battle.optBoolean("dead")){running=false;busy=false;stopService(new Intent(this,GatherService.class));status.setText("Savaşta yenildin; bot durdu");return;}
