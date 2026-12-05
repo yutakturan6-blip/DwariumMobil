@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
         if(seq!=null&&step>=0&&step<seq.length()){int d=seq.optInt(step,0);if(d>=1&&d<=3&&can!=null&&can.optBoolean(d-1))direction=d;}
         if(direction==0&&can!=null)for(int i=0;i<Math.min(3,can.length());i++)if(can.optBoolean(i)){direction=i+1;break;}
         if(direction==0){attackBusy=false;handler.postDelayed(this::attackTick,500);return;}
-        try{runBridge("combat:attack",new JSONObject().put("fight",b.optString("id")).put("direction",direction),r->{attackBusy=false;if(r.optBoolean("ok")){lastAttackHit=android.os.SystemClock.elapsedRealtime();status.setText("Vuruş: "+(direction==1?"Yukarı":direction==2?"Orta":"Aşağı")+" • "+attackKills+" kesim");}handler.postDelayed(this::attackTick,650);});}catch(Exception e){attackBusy=false;handler.postDelayed(this::attackTick,1000);}return;
+        final int hitDirection=direction;try{runBridge("combat:attack",new JSONObject().put("fight",b.optString("id")).put("direction",hitDirection),r->{attackBusy=false;if(r.optBoolean("ok")){lastAttackHit=android.os.SystemClock.elapsedRealtime();status.setText("Vuruş: "+(hitDirection==1?"Yukarı":hitDirection==2?"Orta":"Aşağı")+" • "+attackKills+" kesim");}handler.postDelayed(this::attackTick,650);});}catch(Exception e){attackBusy=false;handler.postDelayed(this::attackTick,1000);}return;
       }
       if("battle".equals(game.optString("scene"))){attackBusy=false;handler.postDelayed(this::attackTick,900);return;}
       if(!"hunt".equals(game.optString("scene"))){attackBusy=false;handler.postDelayed(this::attackTick,1400);return;}
