@@ -348,29 +348,65 @@ function potionKind(row) {
     return '';
 }
 function potionScanRows() {
-    const collected=new Map();
+    const collected=new Map(), diagnostics={frames:frames.length,images:0,candidates:0,matched:0,hosts:[]};
+    const addCandidate=(node,w)=>{
+        if(!node)return;
+        const img=node.matches?.('img')?node:node.querySelector?.('img');
+        const src=String(img?.getAttribute?.('src')||img?.src||'');
+        const signatureId=String(src.match(/(?:^|[\\/_-])AA[_-]?(\\d+)(?:\\D|$)/i)?.[1]||'');
+        let id=String(node.dataset?.id||node.getAttribute?.('aid')||node.getAttribute?.('data-item-id')||node.id||'').replace(/^AA[_-]?/i,'');
+        if(!/^\\d+$/.test(id))id=signatureId;
+        if(!id)return;
+        diagnostics.candidates++;
+        const meta=artifactMeta(id);
+        let holder=node;
+        for(let depth=0;depth<5&&holder?.parentElement;depth++){
+            const txt=String(holder.innerText||holder.textContent||'').replace(/\\s+/g,' ').trim();
+            if(txt.length>0&&txt.length<180)break;
+            holder=holder.parentElement;
+        }
+        const title=String(node.dataset?.title||node.getAttribute?.('title')||node.title||
+            img?.getAttribute?.('alt')||img?.getAttribute?.('title')||holder?.getAttribute?.('title')||
+            holder?.dataset?.title||meta.title||'');
+        const image=src||String(meta.image||'');
+        const art=String(node.dataset?.artikulId||node.getAttribute?.('artikul_id')||meta.artikulId||'');
+        const text=String(holder?.innerText||holder?.textContent||'').replace(/\\s+/g,' ').trim();
+        const countText=String(node.querySelector?.('.artifact-slot-qnt')?.textContent||
+            holder?.querySelector?.('.artifact-slot-qnt')?.textContent||node.dataset?.count||'');
+        const count=Number(countText.replace(/\\D/g,''))||1;
+        const row={id,artikulId:art,title:title||text.slice(0,120),image,count};
+        const kind=potionKind(row);
+        if(kind){collected.set(id,{...row,kind});diagnostics.matched++;}
+    };
     for(const w of frames){
         try{
-            const nodes=[...w.document.querySelectorAll('li.item,[id^="AA_"]')];
-            for(const li of nodes){
-                const id=String(li.dataset?.id||li.getAttribute?.('aid')||li.id||'').replace(/^AA_/,'');
-                if(!id)continue;
-                const meta=artifactMeta(id),imageNode=li.querySelector?.('img');
-                const title=String(li.dataset?.title||li.getAttribute?.('title')||li.title||imageNode?.alt||imageNode?.title||meta.title||'');
-                const image=String(imageNode?.src||meta.image||'');
-                const row={id,artikulId:String(li.dataset?.artikulId||li.getAttribute?.('artikul_id')||meta.artikulId||''),
-                    title,image,count:Number(String(li.querySelector?.('.artifact-slot-qnt')?.textContent||li.dataset?.count||'1').replace(/\D/g,''))||1};
-                const kind=potionKind(row);
-                if(kind)collected.set(id,{...row,kind});
+            diagnostics.hosts.push(String(w.location?.hostname||''));
+            const doc=w.document;
+            const imgs=[...doc.querySelectorAll('img')];
+            diagnostics.images+=imgs.length;
+            const seen=new Set();
+            for(const img of imgs){
+                let node=img;
+                for(let depth=0;depth<5&&node;depth++,node=node.parentElement){
+                    if(seen.has(node))continue;
+                    seen.add(node);
+                    const sig=[node.id,node.getAttribute?.('aid'),node.dataset?.id,img.getAttribute?.('src')].join(' ');
+                    if(/AA[_-]?\\d+/i.test(sig))addCandidate(node,w);
+                }
+            }
+            for(const node of doc.querySelectorAll('[id*="AA_"],[id*="AA-"],[aid],[data-item-id],li.item')){
+                if(seen.has(node))continue;
+                seen.add(node);addCandidate(node,w);
             }
         }catch(_){}
     }
-    // The game's item catalogue is also exposed in this list on some client versions.
+    // Some client versions expose the selected Battle Effects list directly.
     for(const row of battleEffectRows()){
         const kind=potionKind(row);
-        if(kind)collected.set(String(row.id),{...row,kind});
+        if(kind&&!collected.has(String(row.id))){collected.set(String(row.id),{...row,kind});diagnostics.matched++;}
     }
-    return [...collected.values()];
+    const rows=[...collected.values()];
+    return rows.length?rows:{rows,diagnostics};
 }
 function battleEffectRows() {
     for (const w of frames) {
