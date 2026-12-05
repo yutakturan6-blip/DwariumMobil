@@ -602,10 +602,14 @@ function state() {
 }
 if (operation==='listAll') {
     if (!hunt) return {wait:true,error:'Avlan alanı açık değil.',region:regionInfo()};
+    const v=hunt.main.view,left=Number(v.scr_horz?.current)||0,top=Number(v.scr_vert?.current)||0;
+    const width=Number(v.fld_visible_WI)||0,height=Number(v.fld_visible_HE)||0;
     const rows=Object.values(hunt.m.Objects||{}).filter(o=>o&&o.type==='bot').map(o=>({
         id:String(o.id||''),artikulId:String(o.artikul_id||''),sk:String(o.sk||''),
         name:String(o.name||''),level:Number(o.level||0),x:Number(o.x||0),y:Number(o.y||0),
-        busy:Number(o.fight_id||0)!==0,hidden:Number(o.hidden||0)!==0
+        busy:Number(o.fight_id||0)!==0,hidden:Number(o.hidden||0)!==0,
+        rendered:!!o.mc?.parent && (typeof o.mc.inFocus!=='function' || !!o.mc.circle),
+        visible:Number(o.x)>=left && Number(o.x)<=left+width && Number(o.y)>=top && Number(o.y)<=top+height
     }));
     return {ok:true,region:regionInfo(),rows};
 }
@@ -803,10 +807,10 @@ if (operation==='hunt') {
     const o=Object.values(hunt.m.Objects||{}).find(o=>String(o.id)===String(input.id) && o.type==='bot');
     if (!o || !targetMatch(o) || Number(o.fight_id||0)!==0 || Number(o.hidden||0)!==0)
         return {error:'Hedef değişti veya artık uygun değil. Yeni listeden seçilmeli.'};
-    if (!o.mc?.parent || typeof o.mc.select!=='function' || typeof o.mc.sensorDoubleClickHandler!=='function') return {wait:true};
-    if (typeof o.mc.inFocus==='function' && !o.mc.circle) return {wait:true};
+    if (!o.mc?.parent || typeof o.mc.select!=='function' || typeof o.mc.sensorDoubleClickHandler!=='function') return {wait:true,reason:'Hedef ekranda çizilene kadar bekleniyor.'};
+    if (typeof o.mc.inFocus==='function' && !o.mc.circle) return {wait:true,reason:'Hedef seçilebilir konuma gelene kadar bekleniyor.'};
     const previous=v.current_object?.mc;
-    if (previous && typeof previous.unFocus==='function' && !previous.circle) return {wait:true};
+    if (previous && typeof previous.unFocus==='function' && !previous.circle) return {wait:true,reason:'Önceki hedef seçimi bırakılıyor.'};
     // The target is already visible; avoid recentering during asynchronous map loading.
     try {o.mc.select(1);}
     catch(e) {return {wait:true,reason:'Hedef çizimi henüz hazır değil: '+String(e.message)};}
